@@ -12,24 +12,41 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - run: unzip -q sba-tas-engine.zip -d proj
+      - name: Extract project
+        run: unzip -q sba-tas-engine.zip -d proj
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
 
-      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "ERROR: sdkmanager not found"
+            exit 1
+          fi
+
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+
+          "$SDKMANAGER" --install \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0"
 
       - uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: 8.7
 
-      - run: gradle assembleDebug --no-daemon
+      - name: Build APK
+        run: gradle assembleDebug --no-daemon
         working-directory: proj
 
       - uses: actions/upload-artifact@v4
         with:
           name: SBA-TAS-Engine-APK
           path: proj/app/build/outputs/apk/debug/app-debug.apk
-          
